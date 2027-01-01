@@ -187,7 +187,7 @@ async function main(): Promise<void> {
     bindHost,
     serverPort,
     staticDir: readStaticDir(),
-    builtinPlugins: ["composer"],
+    builtinPlugins: ["composer", "navigation", "thread-list"],
     experiments: { serverRoutes: true },
   });
 

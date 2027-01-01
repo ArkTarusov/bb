@@ -137,6 +137,7 @@ import { paneContentForPathname } from "@/views/thread-detail/splitThreadNavigat
 import { useAppSettingsRouteMemory } from "@/hooks/useAppSettingsRouteMemory";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { BackToAppCommandHandler } from "./BackToAppCommandHandler";
+import { AndroidSidebarBack } from "./AndroidSidebarBack";
 import { HistoryCommandHandlers } from "./HistoryCommandHandlers";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
 import { getSettingsTargetPath } from "@/lib/settings-sections";
@@ -853,6 +854,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                 <BackToAppCommandHandler routePath={backToAppRoutePath} />
               ) : null}
               <HistoryCommandHandlers />
+              <AndroidSidebarBack />
               <AppLayoutSidebar
                 routeSidebar={routeSidebar}
                 isSettingsActive={isGlobalSettingsView}

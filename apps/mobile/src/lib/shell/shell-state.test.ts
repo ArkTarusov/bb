@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionState } from "../session/session-scheduler";
 import {
+  resolveShellBack,
   resolveShellLoadPath,
   resolveShellOpen,
   resolveShellScreenState,
@@ -134,6 +135,38 @@ describe("revealsShellFailure", () => {
   it("keeps a bb connect page the gate rejected covered while the session is repaired", () => {
     expect(revealsShellFailure(page(401), true)).toBe(false);
     expect(revealsShellFailure(page(403), true)).toBe(false);
+  });
+});
+
+describe("resolveShellBack", () => {
+  it.each(["/", "/?initialPrompt=hello"])(
+    "stops at Home (%s) even with history",
+    (path) => {
+      expect(
+        resolveShellBack({ capabilities: ["navigate"], path, canGoBack: true }),
+      ).toBe("system");
+    },
+  );
+
+  it.each(["/", "/threads/b", "/projects/p1/threads/b"])(
+    "gives the page priority on %s, with or without history",
+    (path) => {
+      for (const canGoBack of [true, false]) {
+        expect(
+          resolveShellBack({
+            capabilities: ["navigate", "android-back"],
+            path,
+            canGoBack,
+          }),
+        ).toBe("page");
+      }
+    },
+  );
+
+  it("keeps WebView and system fallback when the page does not handle Back", () => {
+    const page = { capabilities: ["navigate"], path: "/threads/b" } as const;
+    expect(resolveShellBack({ ...page, canGoBack: true })).toBe("history");
+    expect(resolveShellBack({ ...page, canGoBack: false })).toBe("system");
   });
 });
 

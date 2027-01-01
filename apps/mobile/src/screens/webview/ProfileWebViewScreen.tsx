@@ -44,6 +44,7 @@ import {
   isExternallyOpenable,
   isShellNavigation,
   resolveOpenWindowAction,
+  resolveShellBack,
   resolveShellLoadPath,
   resolveShellOpen,
   resolveShellScreenState,
@@ -116,15 +117,12 @@ export function ProfileWebViewScreen() {
     pageCapabilities.current = [];
   }, [loadScope, reloadKey]);
 
+  const visitedPath = visited?.scope === loadScope ? visited.path : null;
   const sourceUrl = useMemo(() => {
     if (profile === null) return null;
-    const path = resolveShellLoadPath({
-      openPath,
-      visitedPath:
-        visited !== null && visited.scope === loadScope ? visited.path : null,
-    });
+    const path = resolveShellLoadPath({ openPath, visitedPath });
     return buildShellUrl(profile.serverUrl, path);
-  }, [loadScope, openPath, profile, visited]);
+  }, [openPath, profile, visitedPath]);
 
   const rememberPath = useCallback(
     (path: string) => {
@@ -201,17 +199,19 @@ export function ProfileWebViewScreen() {
         "hardwareBackPress",
         () => {
           if (webViewRef.current === null) return false;
-          if (pageCapabilities.current.includes("android-back")) {
-            bridge.send({ type: "android-back" });
-            return true;
-          }
-          if (!canGoBack.current) return false;
-          webViewRef.current.goBack();
+          const action = resolveShellBack({
+            capabilities: pageCapabilities.current,
+            path: visitedPath,
+            canGoBack: canGoBack.current,
+          });
+          if (action === "system") return false;
+          if (action === "page") bridge.send({ type: "android-back" });
+          else webViewRef.current.goBack();
           return true;
         },
       );
       return () => subscription.remove();
-    }, [bridge]),
+    }, [bridge, visitedPath]),
   );
 
   const openRequest = useEffectEvent(

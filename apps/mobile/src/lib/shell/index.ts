@@ -5,6 +5,7 @@ export {
   shellPathFromUrl,
 } from "./shell-url";
 export {
+  resolveShellBack,
   resolveShellLoadPath,
   resolveShellOpen,
   resolveShellScreenState,

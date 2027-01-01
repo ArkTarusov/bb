@@ -6,7 +6,15 @@ import {
   parsePageToShellMessage,
   type NativeShellHandshake,
 } from "@bb/mobile-bridge";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   openApplicationUrl,
   resolveApplicationUrlConfirmation,
@@ -20,6 +28,12 @@ import { DropdownMenu, DropdownMenuContent } from "@bb/shared-ui/dropdown-menu";
 import { CompactSecondaryPanelShelf } from "@/components/secondary-panel/CompactSecondaryPanelShelf";
 import { AppUpdateRestartingOverlay } from "@/components/app-update/AppUpdateHostViews";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { AndroidSidebarBack } from "@/components/layout/AndroidSidebarBack";
+import {
+  SidebarProvider,
+  preloadSidebarMobile,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { NativeShellNavigator } from "./NativeShellNavigator";
 import { NativeShellReporter } from "./NativeShellReporter";
@@ -341,6 +355,133 @@ describe("NativeShellNavigator", () => {
     });
     sendEvent({ type: "android-back" });
     expect(close).not.toHaveBeenCalled();
+  });
+
+  beforeAll(async () => {
+    await preloadSidebarMobile();
+  });
+
+  function renderThread(
+    compact: boolean,
+    history: string[] = [],
+    overlay?: ReactNode,
+  ) {
+    installShell({ platform: "android", bridgeVersion: 7 });
+    return renderNavigator(
+      createElement(CompactViewportOverrideProvider, {
+        isCompactViewport: compact,
+        children: createElement(
+          SidebarProvider,
+          { defaultOpen: false },
+          overlay,
+          createElement(AndroidSidebarBack),
+          createElement(SidebarTrigger),
+        ),
+      }),
+      history,
+    );
+  }
+
+  it.each([
+    { history: [] },
+    { history: ["/"] },
+    { history: ["/", "/projects/p1/threads/thr_previous"] },
+  ])(
+    "opens the list over the current thread then goes Home (history $history)",
+    async ({ history }) => {
+      const { getByTestId, getByRole } = renderThread(true, history);
+      const listOpen = () =>
+        getByRole("button", { name: "Toggle Sidebar" }).getAttribute(
+          "aria-expanded",
+        );
+      expect(lastMessage()).toEqual({
+        type: "capabilities",
+        capabilities: ["navigate", "android-back"],
+      });
+      sendEvent({ type: "android-back" });
+      await waitFor(() => expect(listOpen()).toBe("true"));
+      expect(getByTestId("path").textContent).toBe(
+        "/projects/p1/threads/thr_open",
+      );
+      sendEvent({ type: "android-back" });
+      await waitFor(() => expect(listOpen()).toBe("false"));
+      expect(getByTestId("path").textContent).toBe("/");
+      expect(lastMessage()).toEqual({
+        type: "capabilities",
+        capabilities: ["navigate"],
+      });
+    },
+  );
+
+  it("reports Back again when WebView starts a new history entry for another thread", async () => {
+    const { getByTestId, getByRole } = renderThread(true);
+    posted.length = 0;
+    sendEvent({ type: "navigate", path: "/projects/p1/threads/thr_next" });
+    expect(lastMessage()).toEqual({
+      type: "capabilities",
+      capabilities: ["navigate", "android-back"],
+    });
+    sendEvent({ type: "android-back" });
+    await waitFor(() =>
+      expect(
+        getByRole("button", { name: "Toggle Sidebar" }).getAttribute(
+          "aria-expanded",
+        ),
+      ).toBe("true"),
+    );
+    expect(getByTestId("path").textContent).toBe(
+      "/projects/p1/threads/thr_next",
+    );
+  });
+
+  it("just dismisses a manually reopened sidebar on a projectless thread", async () => {
+    const { getByTestId, getByRole } = renderThread(true);
+    const toggle = getByRole("button", { name: "Toggle Sidebar" });
+    sendEvent({ type: "navigate", path: "/threads/thr_personal" });
+    sendEvent({ type: "android-back" });
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-expanded")).toBe("true"),
+    );
+    act(() => toggle.click());
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-expanded")).toBe("false"),
+    );
+    act(() => toggle.click());
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-expanded")).toBe("true"),
+    );
+    sendEvent({ type: "android-back" });
+    await waitFor(() =>
+      expect(toggle.getAttribute("aria-expanded")).toBe("false"),
+    );
+    expect(getByTestId("path").textContent).toBe("/threads/thr_personal");
+  });
+
+  it("keeps an existing overlay ahead of the thread and expands a collapsed tablet sidebar", () => {
+    function Viewer() {
+      const [open, setOpen] = useState(true);
+      return createElement(ImageLightbox, {
+        imageSrc: open ? "/preview.png" : null,
+        title: "Preview",
+        imageAlt: "Attachment",
+        onClose: () => setOpen(false),
+      });
+    }
+    const { getByRole, getByTestId } = renderThread(
+      false,
+      [],
+      createElement(Viewer),
+    );
+    const toggle = getByRole("button", { name: "Toggle Sidebar" });
+    sendEvent({ type: "android-back" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    sendEvent({ type: "android-back" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(getByTestId("path").textContent).toBe(
+      "/projects/p1/threads/thr_open",
+    );
+    sendEvent({ type: "android-back" });
+    expect(getByTestId("path").textContent).toBe("/");
   });
 
   it("ignores a navigation that leaves the app's own paths", () => {

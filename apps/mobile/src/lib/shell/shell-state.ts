@@ -1,3 +1,4 @@
+import type { PageCapability } from "@bb/mobile-bridge";
 import type { SessionState } from "../session/session-scheduler";
 
 export type ShellLoadPhase =
@@ -100,6 +101,16 @@ export function resolveShellLoadPath(input: {
   visitedPath: string | null;
 }): string {
   return input.openPath ?? input.visitedPath ?? "/";
+}
+
+export function resolveShellBack(input: {
+  capabilities: readonly PageCapability[];
+  path: string | null;
+  canGoBack: boolean;
+}): "page" | "history" | "system" {
+  if (input.capabilities.includes("android-back")) return "page";
+  if (!input.canGoBack || input.path?.split("?", 1)[0] === "/") return "system";
+  return "history";
 }
 
 export function resolveShellOpen(input: {
